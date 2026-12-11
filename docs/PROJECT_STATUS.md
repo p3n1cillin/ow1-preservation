@@ -1,7 +1,7 @@
 # Verified project status — 2026-10-15
 
 Project: **Prometheus Titan**. Active target: final OW1 **1.74.0.0.104319**. Public source:
-[ow1-preservation](https://github.com/p3n1cillin/ow1-preservation).
+[prometheus-titan](https://github.com/p3n1cillin/prometheus-titan).
 The old 1.0 ISO is not a dependency. Work is consolidated onto `main`.
 
 | Milestone | Evidence/status |

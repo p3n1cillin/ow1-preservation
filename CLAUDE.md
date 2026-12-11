@@ -56,7 +56,7 @@ Work in the project directory `Y:\repos\WIP\OW1` (the UNC path is equivalent),
 as requested by the user. New private research/run artifacts belong in ignored
 `.local/` here. Reuse the existing original client, keys and native build cache
 as inputs; do not create a separate source checkout or scratch workspace.
-Public AGPL-3.0 fork: https://github.com/p3n1cillin/ow1-preservation.
+Public AGPL-3.0 fork: https://github.com/p3n1cillin/prometheus-titan.
 Upstream: https://github.com/saturn-xvi/prometheus. Active branch is `main`, which
 includes `codex/public-preservation` and Claude's continuation. Historical
 `preservation-foundation` is a parallel private development reference; do not

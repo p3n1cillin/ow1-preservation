@@ -154,7 +154,7 @@
 
 ## 2026-10-12 - Public source and native header loading
 
-- Created the public AGPL-3.0 repository at https://github.com/p3n1cillin/ow1-preservation. Retained public upstream history and published a source snapshot using the GitHub noreply identity. Existing local development history remains on preservation-foundation; game files, dumps and private external research were excluded.
+- Created the public AGPL-3.0 repository at https://github.com/p3n1cillin/prometheus-titan. Retained public upstream history and published a source snapshot using the GitHub noreply identity. Existing local development history remains on preservation-foundation; game files, dumps and private external research were excluded.
 - The first remote CI run exposed legacy ACL control changes. Reproduced them in an owned temporary fixture, captured file ACLs before parent grants, restored parents before children, and preserved the exact original control flags. Added protected/inherited legacy fixtures. The subsequent public Windows CI completed dependency installation, DLL/patcher/relay builds and all 12 tests.
 - Distinguished native header existence from load state. A query-only run returned 214 handlers at world state 2 with raw header load state 0. A once-only native resource request returns a client-owned entry, changes raw header state to 3 and advances native world state 2 to 3.
 - The first resource/loading-handler run returned 216 calls and survived two minutes at state 3. The full original-world-update version returned 214 calls and survived two minutes, with loading state 3 and observed retries through state 2. Loading completion, rendering, hero control and private sessions remain unverified.
