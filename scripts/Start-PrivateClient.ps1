@@ -13,7 +13,9 @@ param(
     [string]$TrustCaCertificate,
     [switch]$ObserveTls,
     [switch]$TrustSocketCa,
-    [string]$TrustLobbyKey
+    [string]$TrustLobbyKey,
+    # No time limit: the session (and its CA/TLS hooks) runs until you exit the client.
+    [switch]$Unlimited
 )
 $ErrorActionPreference = 'Stop'
 $launcher = Join-Path $BuildRoot 'relay\tools\offline-launch\Release\ow1-offline-launch.exe'
@@ -28,7 +30,8 @@ if (!(Test-Path -LiteralPath $clientExe -PathType Leaf)) { throw 'Supply the ext
 $arguments = @(('"{0}"' -f $clientExe), '--retail-private')
 foreach ($f in $Forward) { $arguments += @('--forward', $f) }
 if ($UdpForward) { $arguments += @('--udp-forward', $UdpForward) }
-if ($RunForSeconds) { $arguments += @('--run-for', $RunForSeconds) }
+if ($Unlimited) { $arguments += @('--run-for', 0) }
+elseif ($RunForSeconds) { $arguments += @('--run-for', $RunForSeconds) }
 if ($TrustCaCertificate) { $arguments += @('--trust-ca', ('"{0}"' -f [IO.Path]::GetFullPath($TrustCaCertificate))) }
 if ($ObserveTls) { $arguments += '--observe-tls' }
 if ($TrustSocketCa) { $arguments += '--trust-socket-ca' }

@@ -134,7 +134,11 @@ inline void container_connection(SOCKET client, std::wstring name, uint16_t port
             WaitNamedPipeW(name.c_str(), 100);
         }
     }
-    if (pipe == INVALID_HANDLE_VALUE) { closesocket(client); return; }
+    if (pipe == INVALID_HANDLE_VALUE) {
+        log("bridge: container port ", port, " could not open its host pipe; closing the connection");
+        closesocket(client);
+        return;
+    }
     uint64_t up = 0, down = 0;
     if (datagram) pump_datagrams(pipe, client, true, up, down);
     else pump(pipe, client, up, down);
@@ -164,7 +168,10 @@ inline int run_container(int argc, wchar_t** argv) {
             if (datagram) { container_connection(listener, name, port, true); return; }
             for (;;) {
                 SOCKET client = accept(listener, nullptr, nullptr);
-                if (client == INVALID_SOCKET) return;
+                if (client == INVALID_SOCKET) {
+                    log("bridge: container accept on port ", port, " failed WSA=", WSAGetLastError());
+                    return;
+                }
                 std::thread(container_connection, client, name, port, false).detach();
             }
         });

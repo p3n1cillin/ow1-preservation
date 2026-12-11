@@ -69,11 +69,18 @@ foreach ($mode in @('--wmi-workaround', '--run-offline', '--map-probe', '--map-p
         throw "Mode $mode did not reach its executable fingerprint guard: $rejection"
     }
 }
-foreach ($duration in @('0','14401','-1','NaN','99999','999999')) {
+foreach ($duration in @('14401','-1','NaN','99999','999999')) {
     $rejection = & $Launcher $Launcher --retail-private --run-for $duration 2>&1
-    if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*Private diagnostic duration*') {
-        throw "Invalid private diagnostic duration accepted: $duration"
+    if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*Private run duration*') {
+        throw "Invalid private run duration accepted: $duration"
     }
+}
+# 0 is an explicit unlimited session: it passes duration parsing and stops at the executable guard.
+$rejection = & $Launcher $Launcher --retail-private --run-for 0 2>&1
+if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -like '*Private run duration*') { throw "Explicit unlimited session (--run-for 0) rejected by duration parsing: $rejection" }
+foreach ($pair in @(@('0','0'), @('0','5'), @('5','0'))) {
+    $rejection = & $Launcher $Launcher --retail-private --run-for $pair[0] --run-for $pair[1] 2>&1
+    if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*specified once*') { throw "Repeated --run-for accepted: $($pair -join ',')" }
 }
 foreach ($arguments in @(
     @('--udp-forward','1119:21120'),
@@ -84,9 +91,9 @@ foreach ($arguments in @(
 }
 # The UDP/CA/TLS bound equals the general private bound (four hours): 14401 fails the duration parser first.
 $rejection = & $Launcher $Launcher --retail-private --forward 1119:21119 --udp-forward 1119:21120 --run-for 14401 -- --BNetServer=127.0.0.1:1119 2>&1
-if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*Private diagnostic duration*') { throw 'UDP lifetime bound exceeded' }
+if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*Private run duration*') { throw 'UDP lifetime bound exceeded' }
 $rejection = & $Launcher $Launcher --retail-private --forward 1119:21119 --observe-tls --run-for 14401 -- --BNetServer=127.0.0.1:1119 2>&1
-if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*Private diagnostic duration*') { throw 'TLS lifetime bound exceeded' }
+if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*Private run duration*') { throw 'TLS lifetime bound exceeded' }
 $rejection = & $Launcher $Launcher --retail-private --observe-tls 2>&1
 if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*TLS observer requires a 1..14400-second run*') { throw 'Unbounded TLS observation accepted' }
 $rejection = & $Launcher $Launcher --retail-private --forward 1119:21119 --run-for 1 --observe-tls -- --BNetServer=127.0.0.1:1119 2>&1
@@ -121,7 +128,7 @@ try {
         if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*exact loopback BNetServer argument*') { throw 'CA probe accepted a different service endpoint' }
     }
     $rejection = & $Launcher $Launcher --retail-private --forward 1119:21119 --run-for 14401 --trust-ca $certificateFixture -- --BNetServer=127.0.0.1:1119 2>&1
-    if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*Private diagnostic duration*') { throw 'CA lifetime bound exceeded' }
+    if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*Private run duration*') { throw 'CA lifetime bound exceeded' }
     # The combined boundary case must pass UDP, CA and TLS duration checks, then
     # reject this unrelated executable before any client launch or mutation.
     foreach ($duration in @(180,301,14400)) {
