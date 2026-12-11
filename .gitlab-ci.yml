@@ -27,6 +27,9 @@ windows:
     # cryptography (the runner also has a newer Python that CMake would prefer).
     - $env:Python3_ROOT_DIR = Split-Path (python -c "import sys; print(sys.executable)")
     - python -m pip install --user cryptography
+    # The runner keeps the checkout between jobs but cleans ow1-build, which
+    # leaves the previous job's vcpkg worktree registered; forget it.
+    - git -C external/vcpkg worktree prune
     - ./scripts/Build.ps1 -BuildRoot $BuildRoot
   artifacts:
     name: build-logs
