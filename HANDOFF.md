@@ -2277,7 +2277,9 @@ Notes:
   - Flat floor, no walls (movefit449d): median error 0.08 m at 0.26 s, 0.19 m at 1 s and 0.29 m
     at 2 s. p90 is 1-4 m (no acceleration curve, jumps or obstacles yet).
   - Spawn room (movefit449c): the nav graph does not model walls; error is ~1.8 m median at 0.5 s.
-  - Next: fit acceleration, jump and gravity from recorded walks; then locate the map collision
+  - Refined: instant ground velocity (no accel ramp) is best, median 4-6 cm and p90 < 0.3 m up to
+    1 s on open floor. One jump: apex ~1.23 m at ~0.34 s (gravity ~15-21, jump ~6-7 m/s).
+  - Next: record more jumps for gravity/jump speed; then locate the map collision
     geometry in the map chunks, which is not found yet.
   - The open-area spawn at (67.4, -1.95, -7.6) is under the floor: the hero falls to y ~ -18.9.
 - **Private files:**
