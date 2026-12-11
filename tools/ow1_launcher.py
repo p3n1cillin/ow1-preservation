@@ -29,7 +29,7 @@ from accounts import AccountStore  # noqa: E402
 CONFIG = ROOT / '.local' / 'launcher.json'
 RUNS = ROOT / '.local' / 'runs'
 PORT = 21119
-MAX_SECONDS = 180  # the launcher's CA diagnostics accept 1..180-second runs
+MAX_SECONDS = 3600  # native launcher accepts 1..14400 s; Start-PrivateClient.ps1 caps RunForSeconds at 3600
 FILES = ('cert', 'key', 'ca', 'lobby_private_key', 'lobby_integrity_key', 'lobby_modulus')
 
 
@@ -135,7 +135,7 @@ def cmd_play(args):
         sys.exit('a previous test client is still running (the game allows one instance): close it first')
     if not wait_until(port_free, 30):
         sys.exit(f'port {PORT} is busy: stop the previous server first')
-    seconds = min(max(args.seconds, 1), MAX_SECONDS)
+    seconds = 0 if args.seconds <= 0 else min(args.seconds, MAX_SECONDS)  # 0 = no time limit
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
     name = f"play-{account['name']}-{stamp}"
     RUNS.mkdir(parents=True, exist_ok=True)
@@ -148,18 +148,29 @@ def cmd_play(args):
                   '--lobby-peer-group', '13', '--gateway-catalogue', str(ROOT / 'protocol' / 'gateway-104319.json'),
                   '--lobby-login-schema', str(ROOT / 'protocol' / 'lobby-login-104319.json'),
                   '--lobby-initial-data', 'full',
-                  '--lobby-initial-delay', str(args.initial_delay)]
+                  '--lobby-initial-delay', str(args.initial_delay),
+                  # 20813 leaver thresholds: hides the "-75% XP / 0 MATCHES REMAINING" penalty label.
+                  '--lobby-leaver-thresholds']
+    if not args.no_queue:
+        # Answer the matchmaking queue join (44100: Practice vs. AI) with 44201 queued,
+        # 44202 popped and the local 20600 instance referral, so the search completes.
+        server_cmd += ['--lobby-instance-referral',
+                       '--lobby-instance-schema', str(ROOT / 'protocol' / 'instance-104319.json'),
+                       '--lobby-vs-ai-schema', str(ROOT / 'protocol' / 'vs-ai-queue-104319.json'),
+                       '--lobby-vs-ai-referral']
     with open(RUNS / f'{name}-server.out', 'w', encoding='utf-8') as out:
         server = subprocess.Popen(server_cmd, stdout=out, stderr=subprocess.STDOUT, cwd=ROOT)
     try:
         time.sleep(2)
         if server.poll() is not None:
             sys.exit(f'server failed to start; see {RUNS / (name + "-server.out")}')
-        print(f"server up for {account['battle_tag']}; starting the client for {seconds} s")
+        print(f"server up for {account['battle_tag']}; starting the client "
+              + ('with no time limit (exit the game to stop)' if not seconds else f'for {seconds} s'))
+        duration = ['-Unlimited'] if not seconds else ['-RunForSeconds', str(seconds)]
         for attempt in (1, 2):
             log_name = name if attempt == 1 else f'{name}-retry'
             subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-                            str(ROOT / 'scripts' / 'Start-PrivateClient.ps1'), '-RunForSeconds', str(seconds),
+                            str(ROOT / 'scripts' / 'Start-PrivateClient.ps1'), *duration,
                             '-LogName', log_name, '-TrustCaCertificate', config['ca'], '-ObserveTls',
                             '-TrustSocketCa', '-TrustLobbyKey', config['lobby_modulus']], check=True, cwd=ROOT)
             time.sleep(5)
@@ -204,9 +215,12 @@ def main():
     delete.set_defaults(func=cmd_delete)
     play = sub.add_parser('play', help='start the private server and client as an account')
     play.add_argument('name')
-    play.add_argument('--seconds', type=int, default=MAX_SECONDS)
+    play.add_argument('--seconds', type=int, default=0,
+                      help=f'session time limit (default 0 = unlimited, until you exit the game; max {MAX_SECONDS})')
     play.add_argument('--initial-delay', type=int, default=0, choices=range(0, 31),
                       help='seconds between the identity reply and the initial lobby data')
+    play.add_argument('--no-queue', action='store_true',
+                      help='do not answer matchmaking queue joins (vs-AI search then spins forever)')
     play.set_defaults(func=cmd_play)
     args = parser.parse_args()
     try:

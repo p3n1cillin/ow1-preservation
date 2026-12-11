@@ -54,6 +54,10 @@ inline std::wstring pipe_name(DWORD owner_pid, uint16_t container_port, bool dat
         + (datagram ? L"-udp" : L"");
 }
 
+inline std::string ws2s(const std::wstring& w) {
+    return std::string(w.begin(), w.end());
+}
+
 // Copies bytes in both directions until either side ends. The pipe handle is
 // overlapped so the two directions do not serialize on one handle.
 inline void pump(HANDLE pipe, SOCKET socket_handle, uint64_t& to_pipe, uint64_t& to_socket) {
@@ -123,6 +127,7 @@ namespace loopback_bridge {
 
 inline void container_connection(SOCKET client, std::wstring name, uint16_t port, bool datagram = false) {
     HANDLE pipe = INVALID_HANDLE_VALUE;
+    log("bridge: container_connection for port ", port, " trying to open pipe ", ws2s(name));
     for (int attempt = 0; attempt < 50 && pipe == INVALID_HANDLE_VALUE; ++attempt) {
         pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
         if (pipe == INVALID_HANDLE_VALUE) {
@@ -131,13 +136,20 @@ inline void container_connection(SOCKET client, std::wstring name, uint16_t port
                 log("bridge: pipe open for port ", port, " failed Win32=", error);
                 break;
             }
+            if (attempt % 10 == 0) log("bridge: pipe open attempt ", attempt, " for port ", port, " error=", error);
             WaitNamedPipeW(name.c_str(), 100);
         }
     }
-    if (pipe == INVALID_HANDLE_VALUE) { closesocket(client); return; }
+    if (pipe == INVALID_HANDLE_VALUE) {
+        log("bridge: container_connection for port ", port, " failed to open pipe after 50 attempts");
+        closesocket(client);
+        return;
+    }
+    log("bridge: container_connection for port ", port, " pipe opened successfully");
     uint64_t up = 0, down = 0;
     if (datagram) pump_datagrams(pipe, client, true, up, down);
     else pump(pipe, client, up, down);
+    log("bridge: container_connection for port ", port, " finished, up=", up, " down=", down);
     CloseHandle(pipe);
     closesocket(client);
 }
@@ -147,6 +159,10 @@ inline int run_container(int argc, wchar_t** argv) {
     WSADATA wsa{};
     if (WSAStartup(MAKEWORD(2, 2), &wsa)) return 3;
     const DWORD owner = std::stoul(argv[2]);
+    log("bridge: container started, owner_pid=", owner, " argc=", argc);
+    for (int n = 3; n < argc; ++n) {
+        log("bridge: container arg[", n, "]=", ws2s(argv[n]));
+    }
     std::vector<std::thread> listeners;
     for (int n = 3; n < argc; ++n) {
         const std::wstring argument = argv[n];
@@ -159,12 +175,21 @@ inline int run_container(int argc, wchar_t** argv) {
             log("bridge: container listen 127.0.0.1:", port, " failed WSA=", WSAGetLastError());
             return 4;
         }
+        log("bridge: container listening on 127.0.0.1:", port, " datagram=", datagram);
         listeners.emplace_back([listener, owner, port, datagram]() {
             const auto name = pipe_name(owner, port, datagram);
+            log("bridge: container thread for port ", port, " pipe=", ws2s(name), " STARTED");
             if (datagram) { container_connection(listener, name, port, true); return; }
+            log("bridge: container thread for port ", port, " entering accept() loop");
             for (;;) {
+                log("bridge: container thread for port ", port, " waiting for accept()...");
                 SOCKET client = accept(listener, nullptr, nullptr);
-                if (client == INVALID_SOCKET) return;
+                log("bridge: container thread for port ", port, " accept() returned");
+                if (client == INVALID_SOCKET) {
+                    log("bridge: container accept failed on port ", port, " WSA=", WSAGetLastError());
+                    return;
+                }
+                log("bridge: container accepted connection on port ", port);
                 std::thread(container_connection, client, name, port, false).detach();
             }
         });
@@ -217,6 +242,7 @@ private:
     void serve(Forward forward) {
         const auto name = pipe_name(GetCurrentProcessId(), forward.container_port, forward.datagram);
         unsigned connection = 0;
+        log("bridge: host serve started for container_port=", forward.container_port, " host_port=", forward.host_port, " pipe=", ws2s(name));
         while (WaitForSingleObject(stop_event_, 0) == WAIT_TIMEOUT) {
             PSECURITY_DESCRIPTOR descriptor = nullptr;
             if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl_.c_str(), SDDL_REVISION_1, &descriptor, nullptr)) {
@@ -229,6 +255,7 @@ private:
                 PIPE_UNLIMITED_INSTANCES, 64 * 1024, 64 * 1024, 0, &attributes);
             LocalFree(descriptor);
             if (pipe == INVALID_HANDLE_VALUE) { log("bridge: create pipe failed Win32=", GetLastError()); return; }
+            log("bridge: host created pipe for port ", forward.container_port, " waiting for connection...");
             OVERLAPPED overlapped{}; overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
             DWORD ignored = 0;
             bool connected = ConnectNamedPipe(pipe, &overlapped) != FALSE;
@@ -242,7 +269,8 @@ private:
             }
             CloseHandle(overlapped.hEvent);
             if (WaitForSingleObject(stop_event_, 0) == WAIT_OBJECT_0) { CloseHandle(pipe); break; }
-            if (!connected) { CloseHandle(pipe); continue; }
+            if (!connected) { log("bridge: host pipe connection failed for port ", forward.container_port); CloseHandle(pipe); continue; }
+            log("bridge: host pipe connected for port ", forward.container_port);
             const unsigned id = ++connection;
             std::thread([pipe, forward, id]() {
                 SOCKET upstream = forward.datagram ? datagram_socket() : loopback_socket();
@@ -253,7 +281,7 @@ private:
                     closesocket(upstream); DisconnectNamedPipe(pipe); CloseHandle(pipe);
                     return;
                 }
-                log("bridge: ", forward.datagram ? "UDP " : "", "port ", forward.container_port, " #", id, " opened");
+                log("bridge: ", forward.datagram ? "UDP " : "", "port ", forward.container_port, " #", id, " opened, connected to host ", forward.host_port);
                 uint64_t to_host = 0, to_container = 0;
                 // Host side: the pipe carries container->host bytes.
                 if (forward.datagram) pump_datagrams(pipe, upstream, false, to_container, to_host);

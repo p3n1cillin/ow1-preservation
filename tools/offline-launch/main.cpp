@@ -1419,6 +1419,7 @@ int wmain(int argc, wchar_t** argv) {
     std::vector<loopback_bridge::Forward> datagram_forwards;
     std::wstring client_arguments;
     DWORD private_run_ms = INFINITE;
+    bool private_run_set = false;  // --run-for given; 0 = explicitly unlimited (ends when the client exits)
     std::string trust_ca_pem;
     bool observe_tls = false;
     bool trust_socket_ca = false;
@@ -1454,11 +1455,12 @@ int wmain(int argc, wchar_t** argv) {
                 if (std::wstring(argv[n]) == L"--run-for" && n + 1 < argc) {
                     const std::wstring seconds = argv[++n];
                     if (seconds.empty() || seconds.size() > 5 || seconds.find_first_not_of(L"0123456789") != std::wstring::npos)
-                        throw std::runtime_error("Private diagnostic duration must be 1..14400 seconds");
+                        throw std::runtime_error("Private run duration must be 0 (unlimited) or 1..14400 seconds");
                     const auto value = std::stoul(seconds);
-                    if (!value || value > 14400 || private_run_ms != INFINITE)
-                        throw std::runtime_error("Private diagnostic duration must be specified once, in 1..14400 seconds");
-                    private_run_ms = value * 1000;
+                    if (value > 14400 || private_run_set)
+                        throw std::runtime_error("Private run duration must be specified once: 0 (unlimited) or 1..14400 seconds");
+                    private_run_set = true;
+                    if (value) private_run_ms = value * 1000;
                     continue;
                 }
                 if (std::wstring(argv[n]) == L"--udp-forward" && n + 1 < argc) {
@@ -1480,14 +1482,16 @@ int wmain(int argc, wchar_t** argv) {
             const bool exact_loopback = client_arguments == L"--BNetServer=127.0.0.1:1119";
             // Interactive play sessions: a fixed four-hour bound; the run also ends when the client exits.
             constexpr DWORD max_private_probe_ms = 14400000;
-            if (!datagram_forwards.empty() && (private_run_ms == INFINITE || private_run_ms > max_private_probe_ms
+            // `--run-for 0` explicitly opts in to an unlimited session that ends when the client exits.
+            const bool bad_run_bound = private_run_ms == INFINITE ? !private_run_set : private_run_ms > max_private_probe_ms;
+            if (!datagram_forwards.empty() && (bad_run_bound
                 || forwards.size() != 1 || forwards[0].container_port != 1119 || !exact_loopback))
                 throw std::runtime_error("UDP diagnostic requires a 1..14400-second run and the existing port-1119 TCP loopback forward");
-            if (!trust_ca_pem.empty() && (private_run_ms == INFINITE || private_run_ms > max_private_probe_ms
+            if (!trust_ca_pem.empty() && (bad_run_bound
                 || forwards.size() != 1 || forwards[0].container_port != 1119
                 || !exact_loopback))
                 throw std::runtime_error("CA probe requires a 1..14400-second run, one port-1119 loopback forward and the exact loopback BNetServer argument");
-            if (observe_tls && (private_run_ms == INFINITE || private_run_ms > max_private_probe_ms
+            if (observe_tls && (bad_run_bound
                 || forwards.size() != 1 || forwards[0].container_port != 1119
                 || !exact_loopback))
                 throw std::runtime_error("TLS observer requires a 1..14400-second run, one port-1119 loopback forward and the exact loopback BNetServer argument");
@@ -1543,7 +1547,11 @@ int wmain(int argc, wchar_t** argv) {
             throw std::runtime_error("Retail launch only supports the fingerprinted final OW1 executable");
         if ((wmi_workaround || mode == L"--snapshot") && sha256(exe) != disc_profile::sha256)
             throw std::runtime_error("WMI workaround only supports verified Overwatch 1.0.1.27578");
-        const HRESULT hr = CreateAppContainerProfile(profile.c_str(), L"OW1 offline test", L"No network capabilities", nullptr, 0, &sid);
+        PSID private_net_cap = nullptr;
+        checked(ConvertStringSidToSidW(L"S-1-15-3-3", &private_net_cap), "Create privateNetworkClientServer capability SID");
+        SID_AND_ATTRIBUTES capabilities[1] = { { private_net_cap, 0 } };
+        const HRESULT hr = CreateAppContainerProfile(profile.c_str(), L"OW1 offline test", L"Private network loopback", capabilities, 1, &sid);
+        if (private_net_cap) LocalFree(private_net_cap);
         if (FAILED(hr)) throw std::runtime_error("Create profile: " + std::to_string(hr));
         auto client_folder = std::filesystem::path(exe).parent_path().wstring();
         if (retail) {
@@ -1687,6 +1695,27 @@ int wmain(int argc, wchar_t** argv) {
             const auto image = read_child<uint64_t>(child.hProcess, reinterpret_cast<uint64_t>(basic.PebBaseAddress) + 0x10);
             retail_world_probe::skip_intro(child.hProcess, image);
         }
+        // Bounded run wait loop for retail-private mode.
+        if (retail_private && private_run_ms != INFINITE) {
+            const auto started = GetTickCount64();
+            const auto deadline = started + private_run_ms;
+            for (;;) {
+                if (WaitForSingleObject(child.hProcess, 0) == WAIT_OBJECT_0) {
+                    DWORD code = 0;
+                    GetExitCodeProcess(child.hProcess, &code);
+                    std::cout << "Client exited: 0x" << std::hex << code << std::dec << std::endl;
+                    break;
+                }
+                const auto now = GetTickCount64();
+                if (now >= deadline) {
+                    std::cout << "Bounded diagnostic duration reached; ending client." << std::endl;
+                    TerminateJobObject(job, 3);
+                    WaitForSingleObject(child.hProcess, 5000);
+                    break;
+                }
+                Sleep(static_cast<DWORD>(std::min<uint64_t>(250, deadline - now)));
+            }
+        }
         if (wmi_workaround || (argc > 2 && std::wstring(argv[2]) == L"--snapshot")) {
             PROCESS_BASIC_INFORMATION basic{};
             using Query = NTSTATUS(NTAPI*)(HANDLE, PROCESSINFOCLASS, PVOID, ULONG, PULONG);
@@ -1814,7 +1843,8 @@ int wmain(int argc, wchar_t** argv) {
             std::cout << "Debug client exited: 0x" << std::hex << code << std::endl;
         }
         if (interactive) std::cout << (private_run_ms == INFINITE
-            ? "Offline window stays open until you exit the client; authentication and gameplay are unavailable."
+            ? (private_run_set ? "Unlimited private session: runs until you exit the client."
+                               : "Offline window stays open until you exit the client; authentication and gameplay are unavailable.")
             : "Private diagnostic is bounded; main-menu access and gameplay remain unverified.") << std::endl;
         const auto wait = debug ? WAIT_OBJECT_0 : WaitForSingleObject(child.hProcess, interactive ? private_run_ms : (probe_map || retail_map) ? 0 : 60000);
         if (wait == WAIT_OBJECT_0) {
