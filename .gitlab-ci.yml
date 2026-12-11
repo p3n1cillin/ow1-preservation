@@ -1,0 +1,26 @@
+# Prometheus Titan build and regression tests (GitLab equivalent of
+# .github/workflows/msbuild.yml). Needs a Windows shell runner with Visual Studio 2022
+# Build Tools (MSVC v143 + CMake), .NET 8 SDK, Python 3.13 and Git; tag it `windows`.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+variables:
+  GIT_SUBMODULE_STRATEGY: recursive
+  GIT_DEPTH: "0"
+
+windows:
+  stage: test
+  tags: [windows]
+  script:
+    - $BuildRoot = Join-Path $env:CI_PROJECT_DIR 'ow1-build'
+    - python -m pip install --user cryptography
+    - ./scripts/Build.ps1 -BuildRoot $BuildRoot
+  artifacts:
+    name: build-logs
+    when: always
+    paths:
+      - ow1-build/*.log
+    expire_in: 30 days

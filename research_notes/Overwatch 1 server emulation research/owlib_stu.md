@@ -3,7 +3,7 @@
 Pinned sources (read-only clone, no code executed):
 - OWLib `ow1` branch head **243caa939efacc28eab7af8e8944f89f123b586b** (2022-10-21, "sync formats"). The `overwatch/1.74` branch head is 7afe5f52706e7002ed8c2717299cd60846f3fa3a (2022-09-07). On `develop`, commit 3b00642 "1.74" (2022-09-07) is an ancestor of `ow1`. Below, **B** = `https://github.com/overtools/OWLib/blob/243caa939efacc28eab7af8e8944f89f123b586b`.
 - For comparison only: OWLib `develop` head 546efa19516d7df7ba138802d221c73ad886df28 (2026-10-11, OW2 2.25). Below, **D** = `https://github.com/overtools/OWLib/blob/546efa19516d7df7ba138802d221c73ad886df28`.
-- Beta-era runtime structures in this project's AGPL upstream (Prometheus fork): `https://github.com/p3n1cillin/prometheus-titan/blob/main/prometheus/player_spawner.cpp` and `.../prometheus/entity_admin.h`.
+- Beta-era runtime structures in this project's AGPL upstream (Prometheus fork): `https://git.d1reimagined.com/penicillin/prometheus-titan/-/blob/main/prometheus/player_spawner.cpp` and `.../prometheus/entity_admin.h`.
 
 **Version caveat, important for all sections.** On the OW1 line (`ow1` / `overwatch/1.74`), `TankLib/STU/Types` last changed in 0d17c0a ("reformat files", 2022-01-01), after c60c470 ("regen stus", 2022-01-01). The 1.74 commit 3b00642 only bumped TACTLib and the keyring. The generated type set therefore comes from an early-2022 OW1 build, not from 104319 itself. Commit 7477f57 ("tank: update STUs", 2022-04-23) is **not** an ancestor of the `ow1` branch; it belongs to the OW2 line. Instance and field hashes are the same 32-bit values the 104319 runtime reflection uses, and earlier project work matched them. Byte offsets and sizes in the `[STUField(hash, offset)]` attributes are the serialized/runtime layout of that generation and may drift slightly in 104319. Treat offsets as hints and hashes as the stable identifiers. The OWLib field names (`m_gameplayEntity` etc.) are community-assigned names for hashes; unnamed ones are `m_<HASH>` / `STU_<HASH>`.
 
@@ -442,7 +442,7 @@ Team and filter bits are runtime/replicated state, not authored data. The beta P
 - Also present: `STUGameRulesetTeam` (0x87C00EC0), `STUCriteria_Team` (0xBDD783B9 {`m_team`}), and many ConfigVar types with `m_team` / `m_filter` fields (e.g. EntityID-filter config vars).
 - `STUMapHeader` (0x02514B6A): 0x4E87690F `m_map`, 0x38F33424 `m_baseMap`, 0xD608E9F3 `m_supportedGamemodes`, loading-screen refs, 0x1DD3A0CD `m_mapType`.
 
-**Beta runtime FilterBits/PlayerInfo** (project fork; [player_spawner.cpp](https://github.com/p3n1cillin/prometheus-titan/blob/main/prometheus/player_spawner.cpp) ~lines 58-78; [entity_admin.h](https://github.com/p3n1cillin/prometheus-titan/blob/main/prometheus/entity_admin.h) ~lines 191-230)
+**Beta runtime FilterBits/PlayerInfo** (project fork; [player_spawner.cpp](https://git.d1reimagined.com/penicillin/prometheus-titan/-/blob/main/prometheus/player_spawner.cpp) ~lines 58-78; [entity_admin.h](https://git.d1reimagined.com/penicillin/prometheus-titan/-/blob/main/prometheus/entity_admin.h) ~lines 191-230)
 - `Component_3F_PlayerInfo` sets:
   - `hero_select_enabled`, `hero_was_selected`
   - `m_slot = 3`
