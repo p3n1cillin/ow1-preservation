@@ -1,7 +1,9 @@
-# OW1 Preservation <!-- omit in toc -->
+# Prometheus Titan <!-- omit in toc -->
 
-Open-source Overwatch 1 preservation research and private-server tooling,
-based on [Prometheus](https://github.com/saturn-xvi/prometheus). Licensed under
+Prometheus Titan (formerly "OW1 Preservation") is open-source Overwatch 1
+preservation research and private-server tooling. It is a fork of, and
+based on, [Prometheus](https://github.com/saturn-xvi/prometheus); it is not
+affiliated with or endorsed by the upstream project or Blizzard. Licensed under
 AGPL-3.0; upstream attribution and source history are retained. Original game
 files are supplied separately. **Playable final-retail private matches are not
 implemented yet.**

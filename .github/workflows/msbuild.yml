@@ -1,4 +1,4 @@
-name: Preservation build and regression tests
+name: Prometheus Titan build and regression tests
 on:
   push:
   pull_request:

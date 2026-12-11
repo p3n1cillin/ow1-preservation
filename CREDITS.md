@@ -1,6 +1,6 @@
 # Credits and third-party references
 
-This project is based on [Prometheus](https://github.com/saturn-xvi/prometheus) (see README.md and LICENSE).
+Prometheus Titan (formerly "OW1 Preservation") is based on [Prometheus](https://github.com/saturn-xvi/prometheus) (see README.md and LICENSE).
 
 ## Overwatch 1.74 lobby server (Boi-027)
 

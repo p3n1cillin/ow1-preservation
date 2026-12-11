@@ -1,6 +1,6 @@
 """Read virtual addresses out of a Windows minidump and disassemble on demand.
 
-Analysis helper for the OW1 preservation server: the retail client is packed on
+Analysis helper for the Prometheus Titan server: the retail client is packed on
 disk, so static RE uses the decrypted in-memory image captured in a full-memory
 minidump (see memory/re-tooling). This module parses the Memory64 list and maps
 VA -> file offset; it holds no client bytes itself. Run isolated:

@@ -1,4 +1,4 @@
-# Overwatch UI/HUD architecture and hero-HUD show conditions (public knowledge, mapped to the OW1 preservation server)
+# Overwatch UI/HUD architecture and hero-HUD show conditions (public knowledge, mapped to the Prometheus Titan server)
 
 Scope note: Blizzard has published very little about Overwatch's UI tech. The most useful public sources were (a) OWLib/TankLib's generated structured-data (STU) type definitions, (b) Workshop and patch-note wording that exposes per-player HUD toggles, (c) the Prometheus beta emulator source, and (d) GDC session abstracts. Everything under "Inferences" is reasoning, not a stated fact.
 

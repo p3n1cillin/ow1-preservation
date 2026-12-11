@@ -1,6 +1,6 @@
 # Source and asset boundaries
 
-The original Prometheus [LICENSE](LICENSE) remains GNU Affero General Public License v3. This branch preserves that license for its modifications and newly authored project code. Maintain corresponding source availability and the applicable AGPL notices/obligations when conveying builds or offering a modified program over a network; do not remove upstream notices. Public distribution is source-only; no preservation-branch binary release or game service is deployed.
+Prometheus Titan is a fork of Prometheus. The original Prometheus [LICENSE](LICENSE) remains GNU Affero General Public License v3. This branch preserves that license for its modifications and newly authored project code. Maintain corresponding source availability and the applicable AGPL notices/obligations when conveying builds or offering a modified program over a network; do not remove upstream notices. Public distribution is source-only; no preservation-branch binary release or game service is deployed.
 
 No Blizzard executable, CASC data, hero/map/audio content, credentials or private certificates were downloaded into or added to this repository. Original game files remain an external user-supplied dependency. Source licensing does not grant redistribution rights to proprietary game resources. Preserve authorized backups separately; metadata hashes are not game payloads.
 

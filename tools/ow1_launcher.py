@@ -1,4 +1,4 @@
-"""OW1 preservation launcher: local accounts + private server + original client.
+"""Prometheus Titan launcher: local accounts + private server + original client.
 
     python tools/ow1_launcher.py configure --cert ... --key ... --ca ... \
         --lobby-private-key ... --lobby-integrity-key ... --lobby-modulus ...

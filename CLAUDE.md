@@ -1,4 +1,4 @@
-# OW1 preservation continuation
+# Prometheus Titan (OW1 preservation) continuation
 
 ## Latest Codex checkpoint: nearby discovery and party before Practice, 2026-10-16
 
