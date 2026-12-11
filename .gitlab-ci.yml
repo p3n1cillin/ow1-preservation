@@ -23,6 +23,9 @@ windows:
     - when: on_success
   script:
     - $BuildRoot = Join-Path $env:CI_PROJECT_DIR 'ow1-build'
+    # Pin CMake's find_package(Python3) to the same interpreter that receives
+    # cryptography (the runner also has a newer Python that CMake would prefer).
+    - $env:Python3_ROOT_DIR = Split-Path (python -c "import sys; print(sys.executable)")
     - python -m pip install --user cryptography
     - ./scripts/Build.ps1 -BuildRoot $BuildRoot
   artifacts:
