@@ -1,6 +1,7 @@
 # Prometheus Titan build and regression tests (GitLab equivalent of
 # .github/workflows/msbuild.yml). Needs a Windows shell runner with Visual Studio 2022
 # Build Tools (MSVC v143 + CMake), .NET 8 SDK, Python 3.13 and Git; tag it `windows`.
+# Runs on the homelab runner `homelab-windows` (pwsh shell executor).
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -14,6 +15,12 @@ variables:
 windows:
   stage: test
   tags: [windows]
+  # The homelab Windows runner only accepts protected refs (main, protected tags);
+  # skip the job elsewhere instead of leaving it pending forever.
+  rules:
+    - if: $CI_COMMIT_REF_PROTECTED != "true"
+      when: never
+    - when: on_success
   script:
     - $BuildRoot = Join-Path $env:CI_PROJECT_DIR 'ow1-build'
     - python -m pip install --user cryptography
