@@ -2246,3 +2246,43 @@ Notes:
   remaining wrapped-key blocker are documented privately in the D: project's
   `reports/official-metadata/README.md`. No application executable was recovered
   or booted. All 42 current checkpoint checks pass; no OW1 code changed.
+
+## 2026-12-11 (Claude) - Prometheus Titan, remote players, server-side movement
+
+- **Rebrand:** the project is now Prometheus Titan; the GitHub repo was renamed to
+  p3n1cillin/prometheus-titan (the old URL redirects). Upstream Prometheus attribution is kept.
+- **PR #1 (outside contributor):** the useful parts landed in 78108dee01 (co-authored).
+  - `--run-for 0` / `-Unlimited` for an explicit unlimited session.
+  - `ow1_launcher.py play`: no time limit by default, leaver thresholds, vs-AI queue answer.
+  - Left out: an extra wait loop that lost the end-of-run dump, and an unconditional
+    privateNetworkClientServer capability. The PR was closed with an explanation.
+- **Goal clarified by the owner:** we host PRIVATE servers. Players connect over the
+  internet with their own unmodified client. The game server stays private and is not
+  published. Player-side pieces are public.
+- **Launcher `--server <IPv4>`** (32c54833fb, `Start-PrivateClient.ps1 -Server`): the host half
+  of the bridge connects the client's loopback TCP/UDP forwards to a remote server. The client
+  still has no network capability. Rejection tests were added; all 27 CTest targets pass. It has
+  not been run end to end against a remote host yet.
+- **Expired TLS leaf certificate:** it was issued for 30 days and expired 2026-11-11. Symptom:
+  login timeout, and the probe logs "peer closed with 2 bytes missing" right after TLS on the
+  FIRST connection only. Note that a working session also logs this once, when the BGS
+  connection ends after the lobby hand-off. It was reissued from the same local CA and key, valid
+  to 2028-01-13; the old files were kept as `*.expired-20261111`. Runs movefit449/449b were lost
+  to this; their cleanup passed.
+- **Server-side movement (the main online blocker).** Player positions currently come from
+  reading client memory (`hero_pos_feed.py`), which only works on the same PC. Measured against
+  that memory feed as ground truth:
+  - Input mapping is verified: forward = (sin a, cos a), strafe right = (-cos a, sin a),
+    a = yaw * tau / 65536. Tracer moves at 6.0 m/s.
+  - Flat floor, no walls (movefit449d): median error 0.08 m at 0.26 s, 0.19 m at 1 s and 0.29 m
+    at 2 s. p90 is 1-4 m (no acceleration curve, jumps or obstacles yet).
+  - Spawn room (movefit449c): the nav graph does not model walls; error is ~1.8 m median at 0.5 s.
+  - Next: fit acceleration, jump and gravity from recorded walks; then locate the map collision
+    geometry in the map chunks, which is not found yet.
+  - The open-area spawn at (67.4, -1.95, -7.6) is under the floor: the hero falls to y ~ -18.9.
+- **Private files:**
+  - Plan and data provenance: `.local/re/online-server-plan-449.md`.
+  - Tools: `.local/re/movement-fit-448.py`, `movement-sim-449.py`, `walk-pattern-449.ps1`.
+  - Recipe copy: `.local/runs/run-movefit-open.ps1`.
+- A private research package of the game-server scripts (no keys, dumps or raw game bytes)
+  was prepared for a fork owner at the owner's request.
