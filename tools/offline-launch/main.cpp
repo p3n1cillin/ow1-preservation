@@ -1419,6 +1419,7 @@ int wmain(int argc, wchar_t** argv) {
     std::vector<loopback_bridge::Forward> datagram_forwards;
     std::wstring client_arguments;
     DWORD private_run_ms = INFINITE;
+    uint32_t server_address = 0;  // --server IPv4 (network order); 0 = loopback
     bool private_run_set = false;  // --run-for given; 0 = explicit unlimited session (ends when the client exits)
     std::string trust_ca_pem;
     bool observe_tls = false;
@@ -1463,6 +1464,15 @@ int wmain(int argc, wchar_t** argv) {
                     if (value) private_run_ms = value * 1000;
                     continue;
                 }
+                if (std::wstring(argv[n]) == L"--server" && n + 1 < argc) {
+                    // Remote private server: the host half of the bridge connects to this IPv4 address
+                    // instead of loopback. The client keeps --BNetServer=127.0.0.1:1119 and no network capability.
+                    in_addr address{};
+                    if (server_address || InetPtonW(AF_INET, argv[++n], &address) != 1 || !address.s_addr
+                        || address.s_addr == INADDR_BROADCAST)
+                        throw std::runtime_error("Specify --server once, as one IPv4 address");
+                    server_address = address.s_addr; continue;
+                }
                 if (std::wstring(argv[n]) == L"--udp-forward" && n + 1 < argc) {
                     auto forward = loopback_bridge::parse_forward(argv[++n]);
                     forward.datagram = true;
@@ -1478,6 +1488,11 @@ int wmain(int argc, wchar_t** argv) {
                 if (argument.find(L'"') != std::wstring::npos) throw std::runtime_error("Client arguments may not contain quotes");
                 if (!client_arguments.empty()) client_arguments += L' ';
                 client_arguments += argument.find(L' ') == std::wstring::npos ? argument : L"\"" + argument + L"\"";
+            }
+            if (server_address) {
+                if (forwards.empty()) throw std::runtime_error("--server needs at least one --forward");
+                for (auto& forward : forwards) forward.host_address = server_address;
+                for (auto& forward : datagram_forwards) forward.host_address = server_address;
             }
             const bool exact_loopback = client_arguments == L"--BNetServer=127.0.0.1:1119";
             // Interactive play sessions: a fixed four-hour bound; the run also ends when the client exits.

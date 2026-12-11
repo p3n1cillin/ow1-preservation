@@ -75,6 +75,15 @@ foreach ($duration in @('14401','-1','NaN','99999','999999')) {
         throw "Invalid private run duration accepted: $duration"
     }
 }
+foreach ($arguments in @(
+    @('--server','not-an-ip','--forward','1119:21119','--run-for','1'),
+    @('--server','0.0.0.0','--forward','1119:21119','--run-for','1'),
+    @('--server','192.0.2.1','--server','192.0.2.2','--forward','1119:21119','--run-for','1'))) {
+    $rejection = & $Launcher $Launcher --retail-private @arguments 2>&1
+    if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*Specify --server once, as one IPv4 address*') { throw "Invalid --server accepted: $($arguments -join ' ')" }
+}
+$rejection = & $Launcher $Launcher --retail-private --server 192.0.2.1 --run-for 1 2>&1
+if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -notlike '*--server needs at least one --forward*') { throw '--server without a forward accepted' }
 # 0 is an explicit unlimited session: it passes duration parsing and stops at the executable guard.
 $rejection = & $Launcher $Launcher --retail-private --run-for 0 2>&1
 if ($LASTEXITCODE -eq 0 -or ($rejection | Out-String) -like '*Private run duration*') { throw "Explicit unlimited session (--run-for 0) rejected by duration parsing: $rejection" }

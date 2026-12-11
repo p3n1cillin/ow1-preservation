@@ -25,7 +25,9 @@
 
 namespace loopback_bridge {
 
-struct Forward { uint16_t container_port = 0, host_port = 0; bool datagram = false; };
+// host_address is the IPv4 server the HOST side connects to (network byte order). It defaults to
+// loopback; `--server` points it at a remote private server. The container side always stays loopback.
+struct Forward { uint16_t container_port = 0, host_port = 0; bool datagram = false; uint32_t host_address = 0x0100007f; };
 
 inline std::mutex log_mutex;
 template<typename... T> void log(const T&... parts) {
@@ -107,12 +109,19 @@ inline SOCKET loopback_socket() {
     return handle;
 }
 
-inline sockaddr_in loopback_address(uint16_t port) {
+inline sockaddr_in loopback_address(uint16_t port, uint32_t host_address = 0x0100007f) {
     sockaddr_in address{};
     address.sin_family = AF_INET;
     address.sin_port = htons(port);
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.sin_addr.s_addr = host_address;
     return address;
+}
+
+inline std::string ipv4_text(uint32_t host_address) {
+    char text[INET_ADDRSTRLEN] = "?";
+    in_addr address{}; address.s_addr = host_address;
+    inet_ntop(AF_INET, &address, text, sizeof(text));
+    return text;
 }
 
 } // namespace loopback_bridge
@@ -216,7 +225,7 @@ public:
         for (const auto forward : forwards_) {
             listeners_.emplace_back(&HostForwarder::serve, this, forward);
             log("bridge: ", forward.datagram ? "UDP " : "", "container 127.0.0.1:", forward.container_port,
-                " -> host 127.0.0.1:", forward.host_port);
+                " -> host ", ipv4_text(forward.host_address), ":", forward.host_port);
         }
     }
 
@@ -253,9 +262,9 @@ private:
             const unsigned id = ++connection;
             std::thread([pipe, forward, id]() {
                 SOCKET upstream = forward.datagram ? datagram_socket() : loopback_socket();
-                const auto address = loopback_address(forward.host_port);
+                const auto address = loopback_address(forward.host_port, forward.host_address);
                 if (connect(upstream, reinterpret_cast<const sockaddr*>(&address), sizeof(address))) {
-                    log("bridge: port ", forward.container_port, " #", id, " host 127.0.0.1:", forward.host_port,
+                    log("bridge: port ", forward.container_port, " #", id, " host ", ipv4_text(forward.host_address), ":", forward.host_port,
                         " refused WSA=", WSAGetLastError());
                     closesocket(upstream); DisconnectNamedPipe(pipe); CloseHandle(pipe);
                     return;

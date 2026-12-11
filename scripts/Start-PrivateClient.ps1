@@ -15,7 +15,9 @@ param(
     [switch]$TrustSocketCa,
     [string]$TrustLobbyKey,
     # No time limit: the session (and its CA/TLS hooks) runs until you exit the client.
-    [switch]$Unlimited
+    [switch]$Unlimited,
+    # IPv4 address of a remote private server. The bridge forwards the client's loopback ports there.
+    [ValidatePattern('^\d{1,3}(\.\d{1,3}){3}$')][string]$Server
 )
 $ErrorActionPreference = 'Stop'
 $launcher = Join-Path $BuildRoot 'relay\tools\offline-launch\Release\ow1-offline-launch.exe'
@@ -30,6 +32,7 @@ if (!(Test-Path -LiteralPath $clientExe -PathType Leaf)) { throw 'Supply the ext
 $arguments = @(('"{0}"' -f $clientExe), '--retail-private')
 foreach ($f in $Forward) { $arguments += @('--forward', $f) }
 if ($UdpForward) { $arguments += @('--udp-forward', $UdpForward) }
+if ($Server) { $arguments += @('--server', $Server) }
 if ($Unlimited) { $arguments += @('--run-for', 0) }
 elseif ($RunForSeconds) { $arguments += @('--run-for', $RunForSeconds) }
 if ($TrustCaCertificate) { $arguments += @('--trust-ca', ('"{0}"' -f [IO.Path]::GetFullPath($TrustCaCertificate))) }
